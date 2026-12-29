@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>SKD Tracker</title>
+<meta name="claude:search" content="SKD Tracker: lembar jawaban digital untuk latihan soal SKD CPNS (TWK, TIU, TKP). Catat pilihan A-E per nomor lewat grid bubble bernomor mirip lembar jawaban ujian, dengan kartu detail untuk menjawab soal yang aktif. Menyimpan riwayat sesi latihan di browser, tanpa login, offline per perangkat.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root{
+    --bg:#F6F7FA; --surface:#FFFFFF; --surface-2:#EEF1F6;
+    --ink:#0F172A; --ink-muted:#5B6472;
+    --primary:#1D4ED8; --primary-ink:#FFFFFF;
+    --corrected:#B45309; --corrected-bg:#FDE9CC;
+    --border:#E2E8F0; --danger:#B91C1C;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0B1220; --surface:#121A2B; --surface-2:#1A2436;
+      --ink:#E7EAF0; --ink-muted:#8793A6;
+      --primary:#4C7DF0; --primary-ink:#0B1220;
+      --corrected:#F2B65E; --corrected-bg:#3A2A10;
+      --border:#223049; --danger:#F2706B;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0B1220; --surface:#121A2B; --surface-2:#1A2436;
+    --ink:#E7EAF0; --ink-muted:#8793A6;
+    --primary:#4C7DF0; --primary-ink:#0B1220;
+    --corrected:#F2B65E; --corrected-bg:#3A2A10;
+    --border:#223049; --danger:#F2706B;
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,Inter,system-ui,sans-serif;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  #app{min-height:100%; display:flex; flex-direction:column;}
+  header{
+    display:flex; align-items:center; gap:10px;
+    padding:14px 16px; border-bottom:1px solid var(--border);
+    background:var(--surface); position:sticky; top:0; z-index:5;
+  }
+  header h1{font-size:17px; font-weight:700; margin:0; flex:1;}
+  button.icon{
+    background:none; border:none; color:var(--ink); font-size:20px;
+    width:34px; height:34px; border-radius:8px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  button.icon:hover{background:var(--surface-2);}
+  main{flex:1; display:flex; flex-direction:column; min-height:0;}
+  .pad{padding:16px;}
+  .btn{
+    border:none; border-radius:10px; padding:13px 18px; font-size:15px;
+    font-weight:700; cursor:pointer; font-family:inherit;
+  }
+  .btn-primary{background:var(--primary); color:var(--primary-ink);}
+  .btn-ghost{background:var(--surface-2); color:var(--ink);}
+  .btn-block{width:100%;}
+  .fab{
+    position:fixed; right:18px; bottom:calc(18px + env(safe-area-inset-bottom,0px));
+    background:var(--primary); color:var(--primary-ink); border:none;
+    border-radius:999px; padding:14px 20px; font-weight:700; font-size:15px;
+    display:flex; align-items:center; gap:8px; cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,.2);
+  }
+  .empty{
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; color:var(--ink-muted);
+    padding:40px 24px; gap:8px;
+  }
+  .session-card{
+    border:1px solid var(--border); border-radius:12px; background:var(--surface);
+    padding:14px 16px; margin-bottom:10px; display:flex; align-items:center;
+    gap:12px; cursor:pointer;
+  }
+  .session-card .dot{
+    width:38px; height:38px; border-radius:10px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; font-weight:800;
+  }
+  .session-card .info{flex:1; min-width:0;}
+  .session-card .jenis{font-weight:700; font-size:15px;}
+  .session-card .meta{font-size:13px; color:var(--ink-muted); margin-top:2px;}
+  .badge{
+    font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px;
+  }
+  .badge-done{background:var(--surface-2); color:var(--primary);}
+  .badge-draft{background:var(--corrected-bg); color:var(--corrected);}
+  .del-btn{background:none; border:none; color:var(--danger); font-size:18px; cursor:pointer; padding:6px;}
+
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:13px; color:var(--ink-muted); margin-bottom:6px; font-weight:600;}
+  select, input[type=number]{
+    width:100%; padding:13px 14px; border-radius:10px; border:1px solid var(--border);
+    background:var(--surface-2); color:var(--ink); font-size:15px; font-family:inherit;
+  }
+  .seg{display:flex; gap:8px;}
+  .seg button{
+    flex:1; padding:12px 0; border-radius:10px; border:1.4px solid var(--border);
+    background:var(--surface); color:var(--ink); font-weight:700; cursor:pointer; font-family:inherit;
+  }
+  .seg button.active{background:var(--primary); color:var(--primary-ink); border-color:var(--primary);}
+
+  .session-view{flex:1; display:flex; flex-direction:column; min-height:0;}
+  .progress-bar{height:5px; background:var(--surface-2);}
+  .progress-fill{height:100%; background:var(--primary); transition:width .2s;}
+  .matrix-wrap{flex:1; overflow-y:auto; padding:16px;}
+  .legend{display:flex; gap:14px; font-size:12px; color:var(--ink-muted); margin-bottom:14px; flex-wrap:wrap;}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:10px; height:10px; border-radius:50%; display:inline-block;}
+  .bubble-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:10px;
+  }
+  .bubble{
+    aspect-ratio:1; border-radius:50%; border:2px solid var(--border);
+    background:var(--surface); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; cursor:pointer; position:relative;
+  }
+  .bubble .num{font-size:10px; color:var(--ink-muted); line-height:1;}
+  .bubble .val{font-size:16px; font-weight:800; line-height:1.3;}
+  .bubble.answered{background:var(--surface-2); border-color:var(--primary);}
+  .bubble.answered .val{color:var(--primary);}
+  .bubble.edited{background:var(--corrected-bg); border-color:var(--corrected);}
+  .bubble.edited .val{color:var(--corrected);}
+  .bubble.selected{outline:3px solid var(--primary); outline-offset:2px;}
+
+  .detail-card{
+    background:var(--surface); border-top:1px solid var(--border);
+    padding:16px; box-shadow:0 -6px 16px rgba(0,0,0,.08);
+    padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  }
+  .detail-top{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;}
+  .detail-top .title{font-size:16px; font-weight:800;}
+  .detail-top .nav{display:flex; gap:6px;}
+  .opt-row{display:flex; gap:10px; justify-content:center;}
+  .opt{
+    width:52px; height:52px; border-radius:50%; border:2px solid var(--border);
+    background:var(--surface-2); color:var(--ink); font-size:18px; font-weight:800;
+    cursor:pointer; font-family:inherit;
+  }
+  .opt.selected{background:var(--primary); border-color:var(--primary); color:var(--primary-ink);}
+
+  @media (min-width:760px){
+    .session-view{flex-direction:row;}
+    .matrix-wrap{max-width:none;}
+    .detail-card{width:300px; border-top:none; border-left:1px solid var(--border); box-shadow:none;}
+    .progress-bar{position:absolute; width:100%;}
+  }
+  .app-shell{max-width:720px; margin:0 auto; width:100%; flex:1; display:flex; flex-direction:column; min-height:0;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+  "use strict";
+  var KEY_SESSIONS = "skdt_sessions";
+  var JENIS = ["TWK","TIU","TKP"];
+
+  function loadSessions(){
+    try{
+      var raw = localStorage.getItem(KEY_SESSIONS);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){ return []; }
+  }
+  function saveSessions(list){
+    try{ localStorage.setItem(KEY_SESSIONS, JSON.stringify(list)); }catch(e){}
+  }
+  function answersKey(id){ return "skdt_answers_" + id; }
+  function loadAnswers(id){
+    try{
+      var raw = localStorage.getItem(answersKey(id));
+      return raw ? JSON.parse(raw) : {};
+    }catch(e){ return {}; }
+  }
+  function saveAnswers(id, ans){
+    try{ localStorage.setItem(answersKey(id), JSON.stringify(ans)); }catch(e){}
+  }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function fmtDate(iso){
+    var d = new Date(iso);
+    function two(n){ return (n<10?"0":"")+n; }
+    return two(d.getDate())+"/"+two(d.getMonth()+1)+"/"+d.getFullYear()+" "+two(d.getHours())+":"+two(d.getMinutes());
+  }
+
+  var state = { view:"home", sessionId:null, selected:null };
+
+  function go(view, extra){
+    state.view = view;
+    if(extra) Object.assign(state, extra);
+    render();
+  }
+
+  window.openSession = function(id){
+    var answers = loadAnswers(id);
+    var keys = Object.keys(answers).map(Number).sort(function(a,b){return a-b;});
+    var firstUnanswered = keys.find(function(n){ return !answers[n].pilihan; });
+    go("session", { sessionId:id, selected: firstUnanswered || keys[0] || 1 });
+  };
+  window.deleteSession = function(id, ev){
+    if(ev) ev.stopPropagation();
+    if(!confirm("Hapus sesi ini beserta semua jawabannya?")) return;
+    var list = loadSessions().filter(function(s){ return s.id !== id; });
+    saveSessions(list);
+    try{ localStorage.removeItem(answersKey(id)); }catch(e){}
+    render();
+  };
+  window.createSession = function(){
+    var jenis = document.querySelector(".seg button.active").dataset.jenis;
+    var jumlah = parseInt(document.getElementById("jumlahInput").value, 10);
+    if(!jumlah || jumlah < 1){ alert("Masukkan jumlah soal yang valid."); return; }
+    var id = uid();
+    var now = new Date().toISOString();
+    var list = loadSessions();
+    list.unshift({ id:id, jenis:jenis, jumlah:jumlah, status:"draft", createdAt:now, updatedAt:now });
+    saveSessions(list);
+    var answers = {};
+    for(var i=1;i<=jumlah;i++){ answers[i] = { pilihan:null, isEdited:false }; }
+    saveAnswers(id, answers);
+    window.openSession(id);
+  };
+  window.selectJenis = function(btn){
+    document.querySelectorAll(".seg button").forEach(function(b){ b.classList.remove("active"); });
+    btn.classList.add("active");
+  };
+  window.selectNomor = function(n){
+    state.selected = n;
+    render();
+  };
+  window.setPilihan = function(letter){
+    var answers = loadAnswers(state.sessionId);
+    var a = answers[state.selected] || { pilihan:null, isEdited:false };
+    var wasAnswered = !!a.pilihan;
+    var changed = a.pilihan !== letter;
+    answers[state.selected] = {
+      pilihan: letter,
+      isEdited: a.isEdited || (wasAnswered && changed)
+    };
+    saveAnswers(state.sessionId, answers);
+    var list = loadSessions();
+    var s = list.find(function(x){ return x.id === state.sessionId; });
+    if(s) s.updatedAt = new Date().toISOString();
+    saveSessions(list);
+    render();
+  };
+  window.stepNomor = function(delta){
+    var jumlah = loadSessions().find(function(s){ return s.id===state.sessionId; }).jumlah;
+    var next = state.selected + delta;
+    if(next < 1 || next > jumlah) return;
+    state.selected = next;
+    render();
+  };
+  window.markSelesai = function(){
+    var list = loadSessions();
+    var s = list.find(function(x){ return x.id === state.sessionId; });
+    if(s){ s.status = "selesai"; s.updatedAt = new Date().toISOString(); saveSessions(list); }
+    go("home");
+  };
+  window.backHome = function(){ go("home"); };
+  window.goNew = function(){ go("new"); };
+
+  function iconBack(){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>'; }
+  function iconChevL(){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>'; }
+  function iconChevR(){ return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>'; }
+  function iconTrash(){ return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg>'; }
+
+  function renderHome(){
+    var list = loadSessions();
+    var body;
+    if(list.length === 0){
+      body = '<div class="empty">'
+        + '<div style="font-size:34px;">&#128203;</div>'
+        + '<div style="font-weight:700; color:var(--ink);">Belum ada sesi latihan</div>'
+        + '<div>Tekan tombol di kanan bawah untuk mulai mencatat jawaban SKD-mu.</div>'
+        + '</div>';
+    } else {
+      body = '<div class="pad">' + list.map(function(s){
+        var answers = loadAnswers(s.id);
+        var total = Object.keys(answers).length;
+        var done = Object.values(answers).filter(function(a){ return a.pilihan; }).length;
+        var selesai = s.status === "selesai";
+        return '<div class="session-card" onclick="openSession(\''+s.id+'\')">'
+          + '<div class="dot" style="background:'+(selesai?'var(--surface-2)':'var(--corrected-bg)')+'; color:'+(selesai?'var(--primary)':'var(--corrected)')+';">'+s.jenis+'</div>'
+          + '<div class="info">'
+          + '<div class="jenis">'+s.jenis+', '+s.jumlah+' soal</div>'
+          + '<div class="meta">'+done+'/'+total+' terjawab, diperbarui '+fmtDate(s.updatedAt)+'</div>'
+          + '</div>'
+          + '<span class="badge '+(selesai?'badge-done':'badge-draft')+'">'+(selesai?'Selesai':'Draft')+'</span>'
+          + '<button class="del-btn" onclick="deleteSession(\''+s.id+'\', event)">'+iconTrash()+'</button>'
+          + '</div>';
+      }).join('') + '</div>';
+    }
+    return '<header><h1>Riwayat Latihan SKD</h1></header>'
+      + '<main>' + body + '</main>'
+      + '<button class="fab" onclick="goNew()">+ Sesi Baru</button>';
+  }
+
+  function renderNew(){
+    return '<header><button class="icon" onclick="backHome()">'+iconBack()+'</button><h1>Sesi Latihan Baru</h1></header>'
+      + '<main class="pad">'
+      + '<div class="field"><label>Jenis SKD</label>'
+      + '<div class="seg">' + JENIS.map(function(j,i){
+          return '<button data-jenis="'+j+'" class="'+(i===0?'active':'')+'" onclick="selectJenis(this)">'+j+'</button>';
+        }).join('') + '</div></div>'
+      + '<div class="field"><label>Jumlah Soal</label>'
+      + '<input id="jumlahInput" type="number" inputmode="numeric" placeholder="misal: 35"></div>'
+      + '<button class="btn btn-primary btn-block" onclick="createSession()">Mulai</button>'
+      + '</main>';
+  }
+
+  function renderSession(){
+    var list = loadSessions();
+    var s = list.find(function(x){ return x.id === state.sessionId; });
+    if(!s){ go("home"); return ''; }
+    var answers = loadAnswers(s.id);
+    var total = s.jumlah;
+    var done = Object.values(answers).filter(function(a){ return a.pilihan; }).length;
+    var pct = total ? Math.round(done/total*100) : 0;
+    var sel = state.selected;
+    var selAns = answers[sel] || { pilihan:null };
+
+    var bubbles = "";
+    for(var n=1; n<=total; n++){
+      var a = answers[n] || { pilihan:null, isEdited:false };
+      var cls = "bubble" + (a.isEdited ? " edited" : (a.pilihan ? " answered" : "")) + (n===sel ? " selected" : "");
+      bubbles += '<div class="'+cls+'" onclick="selectNomor('+n+')">'
+        + '<span class="num">'+n+'</span><span class="val">'+(a.pilihan || "&ndash;")+'</span></div>';
+    }
+
+    var opts = ["A","B","C","D","E"].map(function(o){
+      var cls = "opt" + (selAns.pilihan===o ? " selected" : "");
+      return '<button class="'+cls+'" onclick="setPilihan(\''+o+'\')">'+o+'</button>';
+    }).join('');
+
+    var statusBadge = s.status === "selesai" ? '<span class="badge badge-done">Selesai</span>' : '';
+    return '<header><button class="icon" onclick="backHome()">'+iconBack()+'</button>'
+      + '<h1>'+s.jenis+' &middot; '+done+'/'+total+' terjawab</h1>'
+      + statusBadge
+      + '<button class="btn btn-ghost" style="padding:8px 14px; font-size:13px; margin-left:8px;" onclick="markSelesai()">Tandai Selesai</button>'
+      + '</header>'
+      + '<div class="progress-bar"><div class="progress-fill" style="width:'+pct+'%"></div></div>'
+      + '<div class="session-view">'
+      + '<div class="matrix-wrap">'
+      + '<div class="legend">'
+      + '<span><i style="background:var(--surface); border:2px solid var(--border);"></i>Belum dijawab</span>'
+      + '<span><i style="background:var(--surface-2); border:2px solid var(--primary);"></i>Terjawab</span>'
+      + '<span><i style="background:var(--corrected-bg); border:2px solid var(--corrected);"></i>Dikoreksi</span>'
+      + '</div>'
+      + '<div class="bubble-grid">'+bubbles+'</div>'
+      + '</div>'
+      + '<div class="detail-card">'
+      + '<div class="detail-top"><div class="title">Soal No. '+sel+'</div>'
+      + '<div class="nav"><button class="icon" onclick="stepNomor(-1)">'+iconChevL()+'</button>'
+      + '<button class="icon" onclick="stepNomor(1)">'+iconChevR()+'</button></div></div>'
+      + '<div class="opt-row">'+opts+'</div>'
+      + '</div>'
+      + '</div>';
+  }
+
+  function render(){
+    var html;
+    if(state.view === "new") html = renderNew();
+    else if(state.view === "session") html = renderSession();
+    else html = renderHome();
+    document.getElementById("app").innerHTML = '<div class="app-shell">'+html+'</div>';
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
